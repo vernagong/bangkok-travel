@@ -572,8 +572,8 @@ function updateTravelScroll(){
  const easedReveal = reveal*reveal*(3-2*reveal);
  const revealing = heroProgress>.001 && naturalFlightTop>navHeight+8;
  flight.classList.toggle('story-revealing',revealing);
- if(revealing && heroProgress >= .88) flight.classList.add('story-arrived');
- else if(revealing && heroProgress < .72) flight.classList.remove('story-arrived');
+ if(heroProgress >= .88) flight.classList.add('story-arrived');
+ else if(heroProgress < .08) flight.classList.remove('story-arrived');
  flight.classList.toggle('story-awaiting',heroProgress>.001 && heroProgress<=1);
  flight.style.setProperty('--flight-pin-y', `${Math.min(0,navHeight-naturalFlightTop).toFixed(1)}px`);
  flight.style.setProperty('--flight-center-y', `${((viewportHeight-navHeight)/2).toFixed(1)}px`);
@@ -633,8 +633,11 @@ function settleFlightScene(){
  if(travelReducedMotion.matches)return;
  storySettleTimer=setTimeout(()=>{
   const flight=document.getElementById('flights'), r=flight.getBoundingClientRect();
-  if(!flight.classList.contains('story-revealing') && r.top < window.innerHeight*.4 && r.bottom > window.innerHeight*.4) flight.classList.add('story-arrived');
-  else if(r.bottom < 0 || r.top > window.innerHeight) flight.classList.remove('story-arrived');
+  const grid=flight.querySelector('.flight-grid').getBoundingClientRect();
+  const nav=document.querySelector('header').getBoundingClientRect().height;
+  const vh=storyViewportHeight(nav);
+  // If scrolling pauses with the ticket stack in view, finish unfolding it.
+  if(r.top < vh*.6 && grid.top < vh*.88 && grid.bottom > nav) flight.classList.add('story-arrived');
  },160);
 }
 window.addEventListener('scroll',settleFlightScene,{passive:true});settleFlightScene();
