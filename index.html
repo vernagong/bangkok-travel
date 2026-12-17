@@ -716,10 +716,12 @@ function finishMobileSwipe(){
   if(Math.abs(target-window.scrollY)>3)window.scrollTo({top:target,behavior:'smooth'});
   return;
  }
- // Complete only a deliberate swipe inside the short map-to-itinerary transition.
- const p=journeyZoomProgress;
- if(p<=.04||p>=.96||pending.startY>journeyZoomTarget+4)return;
- const target=pending.direction>0?journeyZoomTarget:(p<.5?journeyZoomStart:journeyZoomTarget);
+ // Compute the bounds at gesture end so the result does not depend on a pending animation frame.
+ const spacer=journeyZoomSpacer.getBoundingClientRect(),vh=storyViewportHeight(nav);
+ const mapStart=window.scrollY+spacer.top-vh*.65,mapEnd=window.scrollY+spacer.bottom-nav;
+ const p=(window.scrollY-mapStart)/Math.max(1,mapEnd-mapStart);
+ if(p<=.005||p>=.999||pending.startY>mapEnd+4)return;
+ const target=pending.direction>0?mapEnd:(p<.5?mapStart:mapEnd);
  if(Math.abs(target-window.scrollY)>3)window.scrollTo({top:target,behavior:'smooth'});
 }
 window.addEventListener('touchstart',e=>{
@@ -731,11 +733,18 @@ window.addEventListener('touchmove',e=>{if(mobileSwipe&&e.touches.length===1){mo
 window.addEventListener('touchend',()=>{
  if(!mobileSwipe)return;
  const dx=mobileSwipe.lastX-mobileSwipe.x,dy=mobileSwipe.lastY-mobileSwipe.y;
- if(Math.abs(dy)>32&&Math.abs(dy)>Math.abs(dx)*1.25){mobileSettle={direction:dy<0?1:-1,startY:mobileSwipe.startY};mobileSettleTimer=setTimeout(finishMobileSwipe,450)}
+ if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){mobileSettle={direction:dy<0?1:-1,startY:mobileSwipe.startY};mobileSettleTimer=setTimeout(finishMobileSwipe,450)}
  mobileSwipe=null;
 },{passive:true});
 window.addEventListener('touchcancel',()=>{mobileSwipe=null;mobileSettle=null;clearTimeout(mobileSettleTimer)},{passive:true});
-document.addEventListener('scrollend',finishMobileSwipe,{passive:true});
+// A narrow desktop window also needs to finish the scene after a wheel or trackpad gesture.
+window.addEventListener('wheel',e=>{
+ if(!window.matchMedia('(max-width:700px)').matches||travelReducedMotion.matches||e.target.closest?.('.days')||Math.abs(e.deltaY)<Math.abs(e.deltaX)||Math.abs(e.deltaY)<1)return;
+ const startY=mobileSettle?.startY ?? window.scrollY;
+ mobileSettle={direction:e.deltaY>0?1:-1,startY};
+ clearTimeout(mobileSettleTimer);mobileSettleTimer=setTimeout(finishMobileSwipe,450);
+},{passive:true});
+document.addEventListener('scrollend',e=>{if(e.target===document)finishMobileSwipe()},{passive:true});
 window.addEventListener('scroll',()=>{if(mobileSettle){clearTimeout(mobileSettleTimer);mobileSettleTimer=setTimeout(finishMobileSwipe,450)}},{passive:true});
 window.addEventListener('scroll',requestTravelScroll,{passive:true});window.addEventListener('resize',requestTravelScroll);travelReducedMotion.addEventListener?.('change',requestTravelScroll);requestTravelScroll();
 if ('IntersectionObserver' in window) {
